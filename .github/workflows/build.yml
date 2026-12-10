@@ -138,8 +138,11 @@ jobs:
           $BUILD_TOOLS/zipalign -v -p 4 app/build/outputs/apk/release/app-release-unsigned.apk app-aligned.apk
           $BUILD_TOOLS/apksigner sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --ks release.jks --ks-pass pass:123456 --out ios26-poco-f1.apk app-aligned.apk
 
-      - name: Upload APK Hasil Jadi
-        uses: actions/upload-artifact@v4
+      - name: Publikasi ke GitHub Releases (Riwayat Versi + Changelog Otomatis)
+        uses: softprops/action-gh-release@v2
         with:
-          name: ios26-poco-f1-arrowos
-          path: ios26-poco-f1.apk
+          tag_name: v2.1.${{ github.run_number }}
+          name: "iOS 26 Rust Launcher v2.1.${{ github.run_number }}"
+          generate_release_notes: true
+          prerelease: false
+          files: ios26-poco-f1.apk
