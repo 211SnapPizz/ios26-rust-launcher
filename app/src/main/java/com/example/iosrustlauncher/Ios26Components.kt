@@ -380,7 +380,7 @@ if (camId != null) {
 torchOn = !torchOn
 cm.setTorchMode(camId, torchOn)
 }
-} catch (: Exception) {}
+} catch (e: Exception) {}
 }
 ControlTile(
 icon = if (isSilent) Icons.Rounded.NotificationsOff else Icons.Rounded.NotificationsActive,
@@ -391,7 +391,7 @@ modifier = Modifier.weight(1f)
 try {
 isSilent = !isSilent
 audioManager.ringerMode = if (isSilent) AudioManager.RINGER_MODE_VIBRATE else AudioManager.RINGER_MODE_NORMAL
-} catch (: Exception) {}
+} catch (e: Exception) {}
 }
 }
 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
