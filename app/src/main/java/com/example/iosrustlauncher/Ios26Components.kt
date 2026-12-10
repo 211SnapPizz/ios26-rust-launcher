@@ -150,15 +150,6 @@ fun Ios26DualWidgetsRow(modifier: Modifier = Modifier) {
         }
     }
 }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        BigGlassCircleToggle(Icons.Rounded.AutoAwesome, themeMode != Ios26ThemeMode.CLASSIC, onCycleTheme)
-                        BigGlassCircleToggle(Icons.Rounded.Settings, false) { context.startActivity(Intent(Settings.ACTION_SETTINGS)) }
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Composable
 fun VerticalGlassSlider(value: Float, onValueChange: (Float) -> Unit, icon: ImageVector, modifier: Modifier = Modifier) {
