@@ -328,3 +328,47 @@ fun Ios26AppLibraryPage(folders: List<CategoryFolderInfo>, themeMode: Ios26Theme
         }
     }
 }
+
+@Composable
+fun Ios26VectorSkin(pkg: String, name: String): Boolean {
+    val p = pkg.lowercase()
+    val n = name.lowercase()
+    val skin: Triple<List<Color>, ImageVector, Color>? = when {
+        p.contains("dialer") || p.contains("telecom") || n == "telepon" || n == "phone" ->
+            Triple(listOf(Color(0xFF4CD964), Color(0xFF28CD41)), Icons.Rounded.Call, Color.White)
+        p.contains("mms") || p.contains("messaging") || n == "pesan" || n == "messages" ->
+            Triple(listOf(Color(0xFF5AC8FA), Color(0xFF34C759)), Icons.Rounded.ChatBubble, Color.White)
+        p.contains("camera") || n.contains("kamera") ->
+            Triple(listOf(Color(0xFFE5E5EA), Color(0xFFAEAEB2)), Icons.Rounded.PhotoCamera, Color(0xFF1C1C1E))
+        p.contains("gallery") || p.contains("photos") || n.contains("galeri") || n.contains("foto") ->
+            Triple(listOf(Color(0xFFFFFFFF), Color(0xFFF2F2F7)), Icons.Rounded.FilterVintage, Color(0xFFFF2D55))
+        p.contains("settings") || n.contains("setelan") || n.contains("pengaturan") ->
+            Triple(listOf(Color(0xFF8E8E93), Color(0xFF636366)), Icons.Rounded.Settings, Color.White)
+        p.contains("calculator") || n.contains("kalkulator") ->
+            Triple(listOf(Color(0xFF3A3A3C), Color(0xFF1C1C1E)), Icons.Rounded.Calculate, Color(0xFFFF9F0A))
+        p.contains("deskclock") || p.contains("clock") || n == "jam" ->
+            Triple(listOf(Color(0xFF1C1C1E), Color(0xFF000000)), Icons.Rounded.AccessTime, Color.White)
+        p.contains("calendar") || n.contains("kalender") ->
+            Triple(listOf(Color(0xFFFFFFFF), Color(0xFFF2F2F7)), Icons.Rounded.CalendarToday, Color(0xFFFF3B30))
+        p.contains("music") || p.contains("spotify") || n.contains("musik") ->
+            Triple(listOf(Color(0xFFFF375F), Color(0xFFFF2D55)), Icons.Rounded.MusicNote, Color.White)
+        p.contains("chrome") || p.contains("browser") || n.contains("browser") ->
+            Triple(listOf(Color(0xFF5AC8FA), Color(0xFF007AFF)), Icons.Rounded.Explore, Color.White)
+        p.contains("maps") || n.contains("peta") || n.contains("maps") ->
+            Triple(listOf(Color(0xFF34C759), Color(0xFF007AFF)), Icons.Rounded.Navigation, Color.White)
+        p.contains("documentsui") || p.contains("files") || n.contains("file") ->
+            Triple(listOf(Color(0xFF64D2FF), Color(0xFF0A84FF)), Icons.Rounded.Folder, Color.White)
+        else -> null
+    }
+    if (skin != null) {
+        Box(
+            modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(skin.first)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(skin.second, contentDescription = name, tint = skin.third, modifier = Modifier.size(34.dp))
+            Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.32f), Color.Transparent, Color.Black.copy(alpha = 0.14f)))))
+        }
+        return true
+    }
+    return false
+}
