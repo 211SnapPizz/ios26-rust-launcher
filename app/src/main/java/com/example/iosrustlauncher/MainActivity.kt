@@ -3,6 +3,9 @@ package com.example.iosrustlauncher
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.Drawable
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -103,7 +106,19 @@ fun Ios26PocoF1Launcher() {
             }
             rawList.forEach { app ->
                 if (!IconMemoryCache.cache.containsKey(app.packageName)) {
-                    try { IconMemoryCache.cache[app.packageName] = pm.getApplicationIcon(app.packageName).toBitmap(128, 128, Bitmap.Config.ARGB_8888).asImageBitmap() } catch (e: Exception) {}
+                    try { val drw = pm.getApplicationIcon(app.packageName)
+                        val bmp = Bitmap.createBitmap(144, 144, Bitmap.Config.ARGB_8888)
+                        val cvs = Canvas(bmp)
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && drw is AdaptiveIconDrawable) {
+                            drw.background?.setBounds(-18, -18, 162, 162)
+                            drw.background?.draw(cvs)
+                            drw.foreground?.setBounds(-14, -14, 158, 158)
+                            drw.foreground?.draw(cvs)
+                        } else {
+                            drw.setBounds(8, 8, 136, 136)
+                            drw.draw(cvs)
+                        }
+                        IconMemoryCache.cache[app.packageName] = bmp.asImageBitmap() } catch (e: Exception) {}
                 }
             }
             val resultJson = JSONObject(RustBridge.buildIos26Layout(jsonArray.toString()))

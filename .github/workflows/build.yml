@@ -156,7 +156,7 @@ jobs:
           BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | tail -n 1)
           keytool -genkey -v -keystore release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias ios26 -storepass 123456 -keypass 123456 -dname "CN=Ios26, OU=Dev, O=App, L=ID, S=ID, C=ID"
           $BUILD_TOOLS/zipalign -v -p 4 app/build/outputs/apk/release/app-release-unsigned.apk app-aligned.apk
-          $BUILD_TOOLS/apksigner sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --ks release.jks --ks-pass pass:123456 --out PrizmGlass-v3.0.0.apk app-aligned.apk
+          $BUILD_TOOLS/apksigner sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --ks release.jks --ks-pass pass:123456 --out PrizmGlass-v3.1.0.apk app-aligned.apk
 
       - name: Publikasi ke GitHub Releases (Riwayat Versi + Changelog Otomatis)
         uses: softprops/action-gh-release@v2
@@ -165,4 +165,4 @@ jobs:
           name: "Prizm Glass Launcher v2.1.${{ github.run_number }}"
           generate_release_notes: true
           prerelease: false
-          files: PrizmGlass-v3.0.0.apk
+          files: PrizmGlass-v3.1.0.apk

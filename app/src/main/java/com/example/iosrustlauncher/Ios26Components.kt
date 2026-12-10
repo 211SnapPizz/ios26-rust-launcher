@@ -213,8 +213,8 @@ fun Ios26AppIcon(app: AppInfo, themeMode: Ios26ThemeMode, showLabel: Boolean) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.pointerInput(app.packageName) {
             detectTapGestures(onTap = { pm.getLaunchIntentForPackage(app.packageName)?.let { context.startActivity(it) } }, onLongPress = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); showMenu = true })
         }) {
-            Box(modifier = Modifier.size(if (showLabel) 58.dp else 52.dp).shadow(4.dp, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)).background(if (themeMode == Ios26ThemeMode.CLASSIC) Color.White else Color.White.copy(alpha = 0.22f)).then(if (themeMode != Ios26ThemeMode.CLASSIC) Modifier.border(1.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(14.dp)) else Modifier), contentAlignment = Alignment.Center) {
-                if (cachedBitmap != null) Image(bitmap = cachedBitmap, contentDescription = app.name, alpha = if (themeMode == Ios26ThemeMode.CLASSIC) 1.0f else 0.85f, colorFilter = colorFilter, modifier = Modifier.fillMaxSize())
+            Box(modifier = Modifier.size(if (showLabel) 58.dp else 52.dp).shadow(4.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp)).background(if (themeMode == Ios26ThemeMode.CLASSIC) Color.White else Color.White.copy(alpha = 0.22f)).then(if (themeMode != Ios26ThemeMode.CLASSIC) Modifier.border(1.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(16.dp)) else Modifier), contentAlignment = Alignment.Center) {
+                if (cachedBitmap != null) Image(bitmap = cachedBitmap, contentDescription = app.name, alpha = if (themeMode == Ios26ThemeMode.CLASSIC) 1.0f else 0.85f, colorFilter = colorFilter, modifier = Modifier.fillMaxSize()); Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.24f), Color.Transparent, Color.Black.copy(alpha = 0.12f)))))
             }
             if (showLabel) { Spacer(Modifier.height(4.dp)); Text(app.name, color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
@@ -315,7 +315,7 @@ fun Ios26AppLibraryPage(folders: List<CategoryFolderInfo>, themeMode: Ios26Theme
                             }
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 folder.apps.getOrNull(2)?.let { Ios26AppIcon(it, themeMode, false) }
-                                Box(modifier = Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.12f)).clickable { onOpenAll() }, contentAlignment = Alignment.Center) {
+                                Box(modifier = Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.12f)).clickable { onOpenAll() }, contentAlignment = Alignment.Center) {
                                     Text("+${(folder.apps.size - 3).coerceAtLeast(1)}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
