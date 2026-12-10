@@ -194,3 +194,99 @@ fun Ios26SpotlightOverlay(query: String, onQueryChange: (String) -> Unit, apps: 
         }
     }
 }
+
+@Composable
+fun Ios26AppIcon(app: AppInfo, themeMode: Ios26ThemeMode, showLabel: Boolean) {
+    val context = LocalContext.current
+    val pm = context.packageManager
+    val haptic = LocalHapticFeedback.current
+    val cachedBitmap = IconMemoryCache.cache[app.packageName]
+    var showMenu by remember { mutableStateOf(false) }
+    val colorFilter = remember(themeMode) {
+        when (themeMode) {
+            Ios26ThemeMode.CLEAR -> ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.15f) })
+            Ios26ThemeMode.TINTED -> ColorFilter.tint(Color(0xFF7DD3FC), blendMode = BlendMode.Modulate)
+            Ios26ThemeMode.CLASSIC -> null
+        }
+    }
+    Box {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.pointerInput(app.packageName) {
+            detectTapGestures(onTap = { pm.getLaunchIntentForPackage(app.packageName)?.let { context.startActivity(it) } }, onLongPress = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); showMenu = true })
+        }) {
+            Box(modifier = Modifier.size(60.dp).shadow(4.dp, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)).background(if (themeMode == Ios26ThemeMode.CLASSIC) Color.White else Color.White.copy(alpha = 0.22f)).then(if (themeMode != Ios26ThemeMode.CLASSIC) Modifier.border(1.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(14.dp)) else Modifier), contentAlignment = Alignment.Center) {
+                if (cachedBitmap != null) Image(bitmap = cachedBitmap, contentDescription = app.name, alpha = if (themeMode == Ios26ThemeMode.CLASSIC) 1.0f else 0.85f, colorFilter = colorFilter, modifier = Modifier.fillMaxSize())
+            }
+            if (showLabel) { Spacer(Modifier.height(4.dp)); Text(app.name, color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }
+        DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+            DropdownMenuItem(text = { Text("Info Aplikasi") }, onClick = { showMenu = false; context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply { data = Uri.fromParts("package", app.packageName, null) }) })
+            DropdownMenuItem(text = { Text("Hapus Aplikasi", color = Color.Red) }, onClick = { showMenu = false; context.startActivity(Intent(Intent.ACTION_DELETE).apply { data = Uri.fromParts("package", app.packageName, null) }) })
+        }
+    }
+}
+
+@Composable
+fun Ios26ControlCenterOverlay(themeMode: Ios26ThemeMode, onCycleTheme: () -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+    val maxVol = remember { audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
+    var volumeFraction by remember { mutableFloatStateOf(audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / maxVol) }
+    var brightnessFraction by remember { mutableFloatStateOf(0.65f) }
+    var torchOn by remember { mutableStateOf(false) }
+    var isSilent by remember { mutableStateOf(audioManager.ringerMode != AudioManager.RINGER_MODE_NORMAL) }
+    var isPlaying by remember { mutableStateOf(false) }
+
+    Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f)).clickable { onDismiss() }.padding(horizontal = 22.dp, vertical = 38.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().clickable(enabled = false) {}, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onCycleTheme) { Icon(Icons.Rounded.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp)) }
+                Text("Control Center • ${themeMode.label}", color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                IconButton(onClick = onDismiss) { Icon(Icons.Rounded.PowerSettingsNew, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp)) }
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Box(modifier = Modifier.weight(1f).aspectRatio(1f).liquidGlassSurface(30, Color.White.copy(alpha = 0.14f)).padding(14.dp)) {
+                    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            RoundControlButton(Icons.Rounded.AirplanemodeActive, false) { context.startActivity(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS)) }
+                            RoundControlButton(Icons.Rounded.WifiTethering, true) { context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            RoundControlButton(Icons.Rounded.Wifi, true) { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
+                            RoundControlButton(Icons.Rounded.Bluetooth, true) { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
+                        }
+                    }
+                }
+                Box(modifier = Modifier.weight(1f).aspectRatio(1f).liquidGlassSurface(30, Color.White.copy(alpha = 0.14f)).padding(14.dp)) {
+                    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Box(modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFFF2D55)), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = Color.White) }
+                            Icon(Icons.Rounded.Sensors, contentDescription = null, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
+                        }
+                        Column { Text("Apple Music", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1); Text("Poco F1 Audio", color = Color.White.copy(alpha = 0.65f), fontSize = 11.sp, maxLines = 1) }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.FastRewind, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp).clickable { audioManager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PREVIOUS)); audioManager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PREVIOUS)) })
+                            Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp).clickable { isPlaying = !isPlaying; audioManager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)); audioManager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)) })
+                            Icon(Icons.Rounded.FastForward, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp).clickable { audioManager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_NEXT)); audioManager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_NEXT)) })
+                        }
+                    }
+                }
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    VerticalGlassSlider(brightnessFraction, { brightnessFraction = it }, Icons.Rounded.WbSunny, Modifier.weight(1f).height(152.dp))
+                    VerticalGlassSlider(volumeFraction, { volumeFraction = it; audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, (it * maxVol).toInt(), 0) }, Icons.Rounded.VolumeUp, Modifier.weight(1f).height(152.dp))
+                }
+                Column(modifier = Modifier.weight(1f).height(152.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        BigGlassCircleToggle(if (torchOn) Icons.Rounded.FlashlightOn else Icons.Rounded.FlashlightOff, torchOn) { try { val cm = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager; val id = cm.cameraIdList.firstOrNull(); if (id != null) { torchOn = !torchOn; cm.setTorchMode(id, torchOn) } } catch (e: Exception) {} }
+                        BigGlassCircleToggle(if (isSilent) Icons.Rounded.NotificationsOff else Icons.Rounded.NotificationsActive, isSilent) { try { isSilent = !isSilent; audioManager.ringerMode = if (isSilent) AudioManager.RINGER_MODE_VIBRATE else AudioManager.RINGER_MODE_NORMAL } catch (e: Exception) {} }
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        BigGlassCircleToggle(Icons.Rounded.AutoAwesome, themeMode != Ios26ThemeMode.CLASSIC, onCycleTheme)
+                        BigGlassCircleToggle(Icons.Rounded.Settings, false) { context.startActivity(Intent(Settings.ACTION_SETTINGS)) }
+                    }
+                }
+            }
+        }
+    }
+}
