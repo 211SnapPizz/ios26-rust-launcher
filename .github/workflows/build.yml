@@ -27,8 +27,10 @@ jobs:
       - name: Compile Rust ke JNI (.so)
         run: |
           cargo install cargo-ndk
-          cd rust_core
-          cargo ndk -t arm64-v8a -o ../app/src/main/jniLibs build --release
+          RUST_DIR=$(dirname $(find . -name "Cargo.toml" | head -n 1))
+          echo "Folder Rust ditemukan di: $RUST_DIR"
+          cd "$RUST_DIR"
+          cargo ndk -t arm64-v8a -o "$GITHUB_WORKSPACE/app/src/main/jniLibs" build --release
 
       - name: Setup Gradle & Build APK
         uses: gradle/actions/setup-gradle@v4
