@@ -453,7 +453,7 @@ Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiB
 fun Ios26SpotlightOverlay(
 query: String,
 onQueryChange: (String) -> Unit,
-apps: List,
+apps: List<AppInfo>,
 onDismiss: () -> Unit
 ) {
 val filtered = remember(query, apps) {
