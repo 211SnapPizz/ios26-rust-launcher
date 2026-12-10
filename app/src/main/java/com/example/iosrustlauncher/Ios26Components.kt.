@@ -3,11 +3,14 @@ package com.example.iosrustlauncher
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.hardware.camera2.CameraManager
 import android.media.AudioManager
+import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -21,7 +24,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -221,7 +227,9 @@ fun Ios26ClockWidget(
 fun Ios26AppIcon(app: AppInfo, themeMode: Ios26ThemeMode, showLabel: Boolean) {
     val context = LocalContext.current
     val pm = context.packageManager
+    val haptic = LocalHapticFeedback.current
     val cachedBitmap = IconMemoryCache.cache[app.packageName]
+    var showMenu by remember { mutableStateOf(false) }
 
     val colorFilter = remember(themeMode) {
         when (themeMode) {
@@ -237,44 +245,263 @@ fun Ios26AppIcon(app: AppInfo, themeMode: Ios26ThemeMode, showLabel: Boolean) {
         Ios26ThemeMode.CLASSIC -> Color.White.copy(alpha = 0.92f)
     }
 
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.clickable {
-            pm.getLaunchIntentForPackage(app.packageName)?.let { context.startActivity(it) }
-        }
-    ) {
-        Box(
-            modifier = Modifier
-                .size(58.dp)
-                .liquidGlassSurface(cornerRadius = 15, tintColor = surfaceTint),
-            contentAlignment = Alignment.Center
-        ) {
-            if (cachedBitmap != null) {
-                Image(
-                    bitmap = cachedBitmap,
-                    contentDescription = app.name,
-                    alpha = if (themeMode == Ios26ThemeMode.CLASSIC) 1.0f else 0.88f,
-                    colorFilter = colorFilter,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(if (themeMode == Ios26ThemeMode.CLASSIC) 2.dp else 5.dp)
-                        .clip(RoundedCornerShape(13.dp))
+    Box {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.pointerInput(app.packageName) {
+                detectTapGestures(
+                    onTap = {
+                        pm.getLaunchIntentForPackage(app.packageName)?.let { context.startActivity(it) }
+                    },
+                    onLongPress = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        showMenu = true
+                    }
                 )
             }
-        }
-        if (showLabel) {
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = app.name,
-                color = Color.White,
-                fontSize = 11.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(58.dp)
+                    .liquidGlassSurface(cornerRadius = 15, tintColor = surfaceTint),
+                contentAlignment = Alignment.Center
+            ) {
+                if (cachedBitmap != null) {
+                    Image(
+                        bitmap = cachedBitmap,
+                        contentDescription = app.name,
+alpha = if (themeMode == Ios26ThemeMode.CLASSIC) 1.0f else 0.88f,
+colorFilter = colorFilter,
+modifier = Modifier
+.fillMaxSize()
+.padding(if (themeMode == Ios26ThemeMode.CLASSIC) 2.dp else 5.dp)
+.clip(RoundedCornerShape(13.dp))
+)
 }
-
+}
+if (showLabel) {
+Spacer(modifier = Modifier.height(4.dp))
+Text(
+text = app.name,
+color = Color.White,
+fontSize = 11.sp,
+maxLines = 1,
+overflow = TextOverflow.Ellipsis
+)
+}
+}
+// Context Menu Haptic ala iOS 26 saat ikon ditahan lama
+DropdownMenu(
+expanded = showMenu,
+onDismissRequest = { showMenu = false }
+) {
+DropdownMenuItem(
+text = { Text("Info Aplikasi") },
+onClick = {
+showMenu = false
+val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+data = Uri.fromParts("package", app.packageName, null)
+}
+context.startActivity(intent)
+}
+)
+DropdownMenuItem(
+text = { Text("Hapus Aplikasi", color = Color.Red) },
+onClick = {
+showMenu = false
+val intent = Intent(Intent.ACTION_DELETE).apply {
+data = Uri.fromParts("package", app.packageName, null)
+}
+context.startActivity(intent)
+}
+)
+}
+}
+}
 @Composable
 fun Ios26ControlCenterOverlay(
-    themeMode: Ios26ThemeMode,
+themeMode: Ios26ThemeMode,
+onCycleTheme: () -> Unit,
+onDismiss: () -> Unit
+) {
+val context = LocalContext.current
+val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+val maxVol = remember { audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
+var volumeLevel by remember {
+mutableFloatStateOf(audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / maxVol)
+}
+var torchOn by remember { mutableStateOf(false) }
+var isSilent by remember {
+mutableStateOf(audioManager.ringerMode != AudioManager.RINGER_MODE_NORMAL)
+}
+Box(
+modifier = Modifier
+.fillMaxSize()
+.background(Color.Black.copy(alpha = 0.68f))
+.clickable { onDismiss() }
+.padding(horizontal = 20.dp, vertical = 48.dp)
+) {
+Column(
+modifier = Modifier
+.fillMaxWidth()
+.clickable(enabled = false) {},
+verticalArrangement = Arrangement.spacedBy(14.dp)
+) {
+Row(
+modifier = Modifier.fillMaxWidth(),
+horizontalArrangement = Arrangement.SpaceBetween,
+verticalAlignment = Alignment.CenterVertically
+) {
+Text("Control Center", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+IconButton(onClick = onDismiss) {
+Icon(Icons.Rounded.Close, contentDescription = "Tutup", tint = Color.White)
+}
+}
+Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+ControlTile(Icons.Rounded.Wifi, "Wi-Fi", true, Modifier.weight(1f)) {
+context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
+}
+ControlTile(Icons.Rounded.Bluetooth, "Bluetooth", true, Modifier.weight(1f)) {
+context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+}
+}
+// Tombol Hardware Asli Poco F1: Senter (Flashlight) & Mode Hening
+Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+ControlTile(
+icon = if (torchOn) Icons.Rounded.FlashlightOn else Icons.Rounded.FlashlightOff,
+label = if (torchOn) "Senter: Nyala" else "Senter: Mati",
+active = torchOn,
+modifier = Modifier.weight(1f)
+) {
+try {
+val cm = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+val camId = cm.cameraIdList.firstOrNull()
+if (camId != null) {
+torchOn = !torchOn
+cm.setTorchMode(camId, torchOn)
+}
+} catch (: Exception) {}
+}
+ControlTile(
+icon = if (isSilent) Icons.Rounded.NotificationsOff else Icons.Rounded.NotificationsActive,
+label = if (isSilent) "Mode Hening" else "Dering Aktif",
+active = isSilent,
+modifier = Modifier.weight(1f)
+) {
+try {
+isSilent = !isSilent
+audioManager.ringerMode = if (isSilent) AudioManager.RINGER_MODE_VIBRATE else AudioManager.RINGER_MODE_NORMAL
+} catch (: Exception) {}
+}
+}
+Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+ControlTile(Icons.Rounded.AutoAwesome, "Tema: ${themeMode.label}", true, Modifier.weight(1f), onCycleTheme)
+ControlTile(Icons.Rounded.Settings, "Setelan HP", false, Modifier.weight(1f)) {
+context.startActivity(Intent(Settings.ACTION_SETTINGS))
+}
+}
+Column(
+modifier = Modifier
+.fillMaxWidth()
+.liquidGlassSurface(cornerRadius = 22)
+.padding(16.dp)
+) {
+Row(verticalAlignment = Alignment.CenterVertically) {
+Icon(Icons.Rounded.VolumeUp, contentDescription = null, tint = Color.White)
+Spacer(modifier = Modifier.width(8.dp))
+Text("Volume Media", color = Color.White, fontSize = 13.sp)
+}
+Slider(
+value = volumeLevel,
+onValueChange = {
+volumeLevel = it
+audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, (it * maxVol).toInt(), 0)
+},
+colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White)
+)
+}
+}
+}
+}
+@Composable
+fun ControlTile(
+icon: ImageVector,
+label: String,
+active: Boolean,
+modifier: Modifier = Modifier,
+onClick: () -> Unit
+) {
+Box(
+modifier = modifier
+.height(68.dp)
+.liquidGlassSurface(
+cornerRadius = 22,
+tintColor = if (active) Color(0xFF38BDF8).copy(alpha = 0.45f) else Color.White.copy(alpha = 0.14f)
+)
+.clickable { onClick() }
+.padding(14.dp),
+contentAlignment = Alignment.CenterStart
+) {
+Row(verticalAlignment = Alignment.CenterVertically) {
+Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(22.dp))
+Spacer(modifier = Modifier.width(10.dp))
+Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+}
+}
+}
+@Composable
+fun Ios26SpotlightOverlay(
+query: String,
+onQueryChange: (String) -> Unit,
+apps: List,
+onDismiss: () -> Unit
+) {
+val filtered = remember(query, apps) {
+if (query.isBlank()) apps
+else apps.filter { it.name.contains(query, ignoreCase = true) }
+}
+Box(
+modifier = Modifier
+.fillMaxSize()
+.background(Color.Black.copy(alpha = 0.82f))
+.clickable { onDismiss() }
+.padding(horizontal = 20.dp, vertical = 48.dp)
+) {
+Column(
+modifier = Modifier
+.fillMaxWidth()
+.clickable(enabled = false) {},
+verticalArrangement = Arrangement.spacedBy(16.dp)
+) {
+Text(
+text = "App Library & Spotlight (${apps.size} Aplikasi)",
+color = Color.White,
+fontSize = 16.sp,
+fontWeight = FontWeight.Bold
+)
+OutlinedTextField(
+value = query,
+onValueChange = onQueryChange,
+placeholder = { Text("Cari semua aplikasi...", color = Color.White.copy(alpha = 0.6f)) },
+singleLine = true,
+colors = OutlinedTextFieldDefaults.colors(
+focusedTextColor = Color.White,
+unfocusedTextColor = Color.White,
+focusedBorderColor = Color.White,
+unfocusedBorderColor = Color.White.copy(alpha = 0.4f)
+),
+shape = RoundedCornerShape(18.dp),
+modifier = Modifier.fillMaxWidth()
+)
+LazyVerticalGrid(
+columns = GridCells.Fixed(4),
+verticalArrangement = Arrangement.spacedBy(16.dp),
+horizontalArrangement = Arrangement.spacedBy(14.dp)
+) {
+items(filtered.size, key = { filtered[it].packageName }) { idx ->
+Ios26AppIcon(app = filtered[idx], themeMode = Ios26ThemeMode.CLASSIC, showLabel = true)
+}
+}
+}
+}
+}
