@@ -104,7 +104,7 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build Debug APK
+      - name: Build & Sign APK Resmi (ArrowOS Ready)
         run: |
           P1="http://schemas.android"
           P2=".com/apk/res/android"
@@ -132,10 +132,14 @@ jobs:
               </application>
           </manifest>
           EOF
-          gradle assembleDebug
+          gradle assembleRelease
+          BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | tail -n 1)
+          keytool -genkey -v -keystore release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias ios26 -storepass 123456 -keypass 123456 -dname "CN=Ios26, OU=Dev, O=App, L=ID, S=ID, C=ID"
+          $BUILD_TOOLS/zipalign -v -p 4 app/build/outputs/apk/release/app-release-unsigned.apk app-aligned.apk
+          $BUILD_TOOLS/apksigner sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --ks release.jks --ks-pass pass:123456 --out ios26-poco-f1.apk app-aligned.apk
 
       - name: Upload APK Hasil Jadi
         uses: actions/upload-artifact@v4
         with:
-          name: ios26-rust-launcher
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: ios26-poco-f1-arrowos
+          path: ios26-poco-f1.apk
