@@ -1,0 +1,131 @@
+name: Prizm Glass Launcher
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout Kode
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install Rust & Target ARM64
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Siapkan & Compile Rust ke JNI (.so)
+        run: |
+          cargo install cargo-ndk
+          mkdir -p rust_core/src
+          cat << 'EOF_TOML' > rust_core/Cargo.toml
+          [package]
+          name = "iosrustlauncher"
+          version = "0.1.0"
+          edition = "2021"
+          [lib]
+          crate-type = ["cdylib"]
+          [dependencies]
+          jni = "0.21"
+          serde = { version = "1.0", features = ["derive"] }
+          serde_json = "1.0"
+          [profile.release]
+          opt-level = "z"
+          lto = true
+          strip = true
+          EOF_TOML
+
+          cat << 'EOF_RS' > rust_core/src/lib.rs
+          use jni::JNIEnv;
+          use jni::objects::{JClass, JString};
+          use jni::sys::jstring;
+          use serde::{Deserialize, Serialize};
+          use std::collections::HashMap;
+          #[derive(Serialize, Deserialize, Clone)]
+          pub struct AppItem { pub name: String, pub package_name: String, pub is_dock: bool }
+          #[derive(Serialize, Deserialize)]
+          pub struct CategoryFolder { pub category_name: String, pub apps: Vec<AppItem> }
+          #[derive(Serialize, Deserialize)]
+          pub struct Ios26LayoutConfig { pub pages: Vec<Vec<AppItem>>, pub dock_apps: Vec<AppItem>, pub app_library: Vec<CategoryFolder> }
+          fn get_cat(pkg: &str, name: &str) -> &'static str {
+              let p = pkg.to_lowercase(); let n = name.to_lowercase();
+              if p.contains("whatsapp") || p.contains("telegram") || p.contains("instagram") || p.contains("facebook") || p.contains("tiktok") || p.contains("discord") || n.contains("chat") { "Sosial" }
+              else if p.contains("game") || p.contains("pubg") || p.contains("mobilelegends") || p.contains("epic") || p.contains("roblox") { "Game" }
+              else if p.contains("youtube") || p.contains("spotify") || p.contains("music") || p.contains("gallery") || p.contains("foto") || p.contains("camera") { "Hiburan" }
+              else if p.contains("chrome") || p.contains("chatgpt") || p.contains("canva") || p.contains("docs") || p.contains("office") { "Produktivitas" }
+              else { "Utilitas" }
+          }
+          #[no_mangle]
+          pub extern "system" fn Java_com_example_iosrustlauncher_RustBridge_buildIos26Layout(mut env: JNIEnv, _class: JClass, apps_json: JString) -> jstring {
+              let input: String = env.get_string(&apps_json).unwrap().into();
+              let mut apps: Vec<AppItem> = serde_json::from_str(&input).unwrap_or_default();
+              apps.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+              let mut dock_apps = Vec::new(); let mut grid_apps = Vec::new(); let mut map: HashMap<&str, Vec<AppItem>> = HashMap::new();
+              for app in apps {
+                  map.entry(get_cat(&app.package_name, &app.name)).or_default().push(app.clone());
+                  if app.is_dock && dock_apps.len() < 4 { dock_apps.push(app); } else { grid_apps.push(app); }
+              }
+              let pages: Vec<Vec<AppItem>> = grid_apps.chunks(16).map(|c| c.to_vec()).collect();
+              let mut app_library: Vec<CategoryFolder> = map.into_iter().map(|(k, v)| CategoryFolder { category_name: k.to_string(), apps: v }).collect();
+              app_library.sort_by(|a, b| b.apps.len().cmp(&a.apps.len()));
+              let output = serde_json::to_string(&Ios26LayoutConfig { pages, dock_apps, app_library }).unwrap_or_else(|_| "{}".to_string());
+              env.new_string(output).unwrap().into_raw()
+          }
+          EOF_RS
+
+          cd rust_core
+          cargo ndk -t arm64-v8a -o "$GITHUB_WORKSPACE/app/src/main/jniLibs" build --release
+
+      - name: Setup Gradle & Build APK
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build & Sign APK Resmi
+        run: |
+          P1="http://schemas.android"
+          P2=".com/apk/res/android"
+          NS="${P1}${P2}"
+          cat << EOF_XML > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="$NS">
+              <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+              <uses-permission android:name="android.permission.CAMERA" />
+              <application android:allowBackup="true" android:label="Prizm Glass Launcher" android:theme="@android:style/Theme.Wallpaper.NoTitleBar.Fullscreen">
+                  <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:stateNotNeeded="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.HOME" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF_XML
+          gradle assembleRelease
+          BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | tail -n 1)
+          keytool -genkey -v -keystore release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias ios26 -storepass 123456 -keypass 123456 -dname "CN=Prizm, OU=Dev, O=App, L=ID, S=ID, C=ID"
+          $BUILD_TOOLS/zipalign -v -p 4 app/build/outputs/apk/release/app-release-unsigned.apk app-aligned.apk
+          $BUILD_TOOLS/apksigner sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --ks release.jks --ks-pass pass:123456 --out PrizmGlass-v3.2.0.apk app-aligned.apk
+
+      - name: Publikasi ke GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v3.2.0
+          name: "Prizm Glass Launcher v3.2.0"
+          generate_release_notes: true
+          prerelease: false
+          files: PrizmGlass-v3.2.0.apk
