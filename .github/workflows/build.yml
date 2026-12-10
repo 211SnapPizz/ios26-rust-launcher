@@ -107,7 +107,10 @@ jobs:
       - name: Build Debug APK
         run: |
           P1="http://schemas."
-          P2="https://android.com"
+             - name: Build Debug APK
+        run: |
+          P1="http://schemas.android"
+          P2=".com/apk/res/android"
           NS="${P1}${P2}"
           cat << EOF > app/src/main/AndroidManifest.xml
           <?xml version="1.0" encoding="utf-8"?>
