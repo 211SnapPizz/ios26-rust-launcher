@@ -334,30 +334,32 @@ fun Ios26VectorSkin(pkg: String, name: String): Boolean {
     val p = pkg.lowercase()
     val n = name.lowercase()
     val skin: Triple<List<Color>, ImageVector, Color>? = when {
-        p.contains("dialer") || p.contains("telecom") || n == "telepon" || n == "phone" ->
+        p.contains("dialer") || p.contains("telecom") || p.contains("contacts") || n.contains("telepon") || n.contains("phone") || n.contains("kontak") ->
             Triple(listOf(Color(0xFF4CD964), Color(0xFF28CD41)), Icons.Rounded.Call, Color.White)
-        p.contains("mms") || p.contains("messaging") || n == "pesan" || n == "messages" ->
+        p.contains("mms") || p.contains("messaging") || p.contains("whatsapp") || n.contains("pesan") || n.contains("messages") || n.contains("whatsapp") ->
             Triple(listOf(Color(0xFF5AC8FA), Color(0xFF34C759)), Icons.Rounded.ChatBubble, Color.White)
-        p.contains("camera") || n.contains("kamera") ->
-            Triple(listOf(Color(0xFFE5E5EA), Color(0xFFAEAEB2)), Icons.Rounded.PhotoCamera, Color(0xFF1C1C1E))
-        p.contains("gallery") || p.contains("photos") || n.contains("galeri") || n.contains("foto") ->
+        p.contains("camera") || p.contains("aperture") || n.contains("kamera") || n.contains("camera") ->
+            Triple(listOf(Color(0xFFE5E5EA), Color(0xFF8E8E93)), Icons.Rounded.PhotoCamera, Color(0xFF1C1C1E))
+        p.contains("gallery") || p.contains("photos") || n.contains("galeri") || n.contains("foto") || n.contains("photos") ->
             Triple(listOf(Color(0xFFFFFFFF), Color(0xFFF2F2F7)), Icons.Rounded.FilterVintage, Color(0xFFFF2D55))
-        p.contains("settings") || n.contains("setelan") || n.contains("pengaturan") ->
-            Triple(listOf(Color(0xFF8E8E93), Color(0xFF636366)), Icons.Rounded.Settings, Color.White)
-        p.contains("calculator") || n.contains("kalkulator") ->
+        p.contains("settings") || n.contains("setelan") || n.contains("pengaturan") || n.contains("settings") ->
+            Triple(listOf(Color(0xFF8E8E93), Color(0xFF48484A)), Icons.Rounded.Settings, Color.White)
+        p.contains("calculator") || n.contains("kalkulator") || n.contains("calculator") ->
             Triple(listOf(Color(0xFF3A3A3C), Color(0xFF1C1C1E)), Icons.Rounded.Calculate, Color(0xFFFF9F0A))
-        p.contains("deskclock") || p.contains("clock") || n == "jam" ->
+        p.contains("deskclock") || p.contains("clock") || n == "jam" || n == "clock" ->
             Triple(listOf(Color(0xFF1C1C1E), Color(0xFF000000)), Icons.Rounded.AccessTime, Color.White)
-        p.contains("calendar") || n.contains("kalender") ->
+        p.contains("calendar") || n.contains("kalender") || n.contains("calendar") ->
             Triple(listOf(Color(0xFFFFFFFF), Color(0xFFF2F2F7)), Icons.Rounded.CalendarToday, Color(0xFFFF3B30))
-        p.contains("music") || p.contains("spotify") || n.contains("musik") ->
+        p.contains("music") || p.contains("eleven") || p.contains("spotify") || p.contains("youtube") || n.contains("musik") || n.contains("music") ->
             Triple(listOf(Color(0xFFFF375F), Color(0xFFFF2D55)), Icons.Rounded.MusicNote, Color.White)
-        p.contains("chrome") || p.contains("browser") || n.contains("browser") ->
+        p.contains("chrome") || p.contains("browser") || p.contains("jelly") || p.contains("brave") || n.contains("browser") || n.contains("chrome") ->
             Triple(listOf(Color(0xFF5AC8FA), Color(0xFF007AFF)), Icons.Rounded.Explore, Color.White)
         p.contains("maps") || n.contains("peta") || n.contains("maps") ->
             Triple(listOf(Color(0xFF34C759), Color(0xFF007AFF)), Icons.Rounded.Navigation, Color.White)
-        p.contains("documentsui") || p.contains("files") || n.contains("file") ->
+        p.contains("documentsui") || p.contains("files") || n.contains("file") || n.contains("berkas") ->
             Triple(listOf(Color(0xFF64D2FF), Color(0xFF0A84FF)), Icons.Rounded.Folder, Color.White)
+        p.contains("vending") || n.contains("play store") ->
+            Triple(listOf(Color(0xFF0A84FF), Color(0xFF0055D4)), Icons.Rounded.ShoppingBag, Color.White)
         else -> null
     }
     if (skin != null) {
@@ -366,7 +368,7 @@ fun Ios26VectorSkin(pkg: String, name: String): Boolean {
             contentAlignment = Alignment.Center
         ) {
             Icon(skin.second, contentDescription = name, tint = skin.third, modifier = Modifier.size(34.dp))
-            Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.32f), Color.Transparent, Color.Black.copy(alpha = 0.14f)))))
+            Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.35f), Color.Transparent, Color.Black.copy(alpha = 0.15f)))))
         }
         return true
     }
