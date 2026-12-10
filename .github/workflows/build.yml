@@ -106,9 +106,6 @@ jobs:
 
       - name: Build Debug APK
         run: |
-          P1="http://schemas."
-             - name: Build Debug APK
-        run: |
           P1="http://schemas.android"
           P2=".com/apk/res/android"
           NS="${P1}${P2}"
