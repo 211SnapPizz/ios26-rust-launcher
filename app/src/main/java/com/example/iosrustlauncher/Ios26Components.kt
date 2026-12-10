@@ -213,7 +213,7 @@ fun Ios26AppIcon(app: AppInfo, themeMode: Ios26ThemeMode, showLabel: Boolean) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.pointerInput(app.packageName) {
             detectTapGestures(onTap = { pm.getLaunchIntentForPackage(app.packageName)?.let { context.startActivity(it) } }, onLongPress = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); showMenu = true })
         }) {
-            Box(modifier = Modifier.size(60.dp).shadow(4.dp, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)).background(if (themeMode == Ios26ThemeMode.CLASSIC) Color.White else Color.White.copy(alpha = 0.22f)).then(if (themeMode != Ios26ThemeMode.CLASSIC) Modifier.border(1.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(14.dp)) else Modifier), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.size(if (showLabel) 58.dp else 52.dp).shadow(4.dp, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)).background(if (themeMode == Ios26ThemeMode.CLASSIC) Color.White else Color.White.copy(alpha = 0.22f)).then(if (themeMode != Ios26ThemeMode.CLASSIC) Modifier.border(1.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(14.dp)) else Modifier), contentAlignment = Alignment.Center) {
                 if (cachedBitmap != null) Image(bitmap = cachedBitmap, contentDescription = app.name, alpha = if (themeMode == Ios26ThemeMode.CLASSIC) 1.0f else 0.85f, colorFilter = colorFilter, modifier = Modifier.fillMaxSize())
             }
             if (showLabel) { Spacer(Modifier.height(4.dp)); Text(app.name, color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
@@ -236,7 +236,7 @@ fun Ios26ControlCenterOverlay(themeMode: Ios26ThemeMode, onCycleTheme: () -> Uni
     var isSilent by remember { mutableStateOf(audioManager.ringerMode != AudioManager.RINGER_MODE_NORMAL) }
     var isPlaying by remember { mutableStateOf(false) }
 
-    Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f)).clickable { onDismiss() }.padding(horizontal = 22.dp, vertical = 38.dp)) {
+    Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.88f)).clickable { onDismiss() }.padding(horizontal = 22.dp, vertical = 38.dp)) {
         Column(modifier = Modifier.fillMaxWidth().clickable(enabled = false) {}, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onCycleTheme) { Icon(Icons.Rounded.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp)) }
@@ -285,6 +285,44 @@ fun Ios26ControlCenterOverlay(themeMode: Ios26ThemeMode, onCycleTheme: () -> Uni
                         BigGlassCircleToggle(Icons.Rounded.AutoAwesome, themeMode != Ios26ThemeMode.CLASSIC, onCycleTheme)
                         BigGlassCircleToggle(Icons.Rounded.Settings, false) { context.startActivity(Intent(Settings.ACTION_SETTINGS)) }
                     }
+                }
+            }
+        }
+    }
+}
+
+data class CategoryFolderInfo(val categoryName: String, val apps: List<AppInfo>)
+
+@Composable
+fun Ios26AppLibraryPage(folders: List<CategoryFolderInfo>, themeMode: Ios26ThemeMode, onOpenAll: () -> Unit) {
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Box(modifier = Modifier.fillMaxWidth().liquidGlassSurface(20, Color.White.copy(alpha = 0.20f), 0.55f).clickable { onOpenAll() }.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Search, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("App Library • Cari Semua Aplikasi", color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp)
+            }
+        }
+        LazyVerticalGrid(columns = GridCells.Fixed(2), verticalArrangement = Arrangement.spacedBy(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            items(folders.size) { idx ->
+                val folder = folders[idx]
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(modifier = Modifier.fillMaxWidth().aspectRatio(1f).liquidGlassSurface(26, Color.White.copy(alpha = 0.16f), 0.55f).padding(12.dp)) {
+                        Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                folder.apps.getOrNull(0)?.let { Ios26AppIcon(it, themeMode, false) }
+                                folder.apps.getOrNull(1)?.let { Ios26AppIcon(it, themeMode, false) }
+                            }
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                folder.apps.getOrNull(2)?.let { Ios26AppIcon(it, themeMode, false) }
+                                Box(modifier = Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.12f)).clickable { onOpenAll() }, contentAlignment = Alignment.Center) {
+                                    Text("+${(folder.apps.size - 3).coerceAtLeast(1)}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(5.dp))
+                    Text(folder.categoryName, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                 }
             }
         }

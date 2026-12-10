@@ -1,4 +1,4 @@
-name: Build iOS 26 Rust Launcher
+name: Build Prizm Glass Launcher
 
 on:
   push:
@@ -64,9 +64,26 @@ jobs:
           }
 
           #[derive(Serialize, Deserialize)]
+          pub struct CategoryFolder {
+              pub category_name: String,
+              pub apps: Vec<AppItem>,
+          }
+
+          #[derive(Serialize, Deserialize)]
           pub struct Ios26LayoutConfig {
               pub pages: Vec<Vec<AppItem>>,
               pub dock_apps: Vec<AppItem>,
+              pub app_library: Vec<CategoryFolder>,
+          }
+
+          fn get_cat(pkg: &str, name: &str) -> &'static str {
+              let p = pkg.to_lowercase();
+              let n = name.to_lowercase();
+              if p.contains("whatsapp") || p.contains("telegram") || p.contains("instagram") || p.contains("facebook") || p.contains("tiktok") || p.contains("discord") || n.contains("chat") { "Sosial" }
+              else if p.contains("game") || p.contains("pubg") || p.contains("mobilelegends") || p.contains("epic") || p.contains("roblox") { "Game" }
+              else if p.contains("youtube") || p.contains("spotify") || p.contains("music") || p.contains("gallery") || p.contains("foto") || p.contains("camera") { "Hiburan" }
+              else if p.contains("chrome") || p.contains("chatgpt") || p.contains("canva") || p.contains("docs") || p.contains("office") { "Produktivitas" }
+              else { "Utilitas" }
           }
 
           #[no_mangle]
@@ -81,18 +98,19 @@ jobs:
 
               let mut dock_apps = Vec::new();
               let mut grid_apps = Vec::new();
+              let mut map: std::collections::HashMap<&str, Vec<AppItem>> = std::collections::HashMap::new();
 
               for app in apps {
-                  if app.is_dock && dock_apps.len() < 4 {
-                      dock_apps.push(app);
-                  } else {
-                      grid_apps.push(app);
-                  }
+                  map.entry(get_cat(&app.package_name, &app.name)).or_default().push(app.clone());
+                  if app.is_dock && dock_apps.len() < 4 { dock_apps.push(app); }
+                  else { grid_apps.push(app); }
               }
 
-              let pages: Vec<Vec<AppItem>> = grid_apps.chunks(24).map(|c| c.to_vec()).collect();
-              let config = Ios26LayoutConfig { pages, dock_apps };
+              let pages: Vec<Vec<AppItem>> = grid_apps.chunks(16).map(|c| c.to_vec()).collect();
+              let mut app_library: Vec<CategoryFolder> = map.into_iter().map(|(k, v)| CategoryFolder { category_name: k.to_string(), apps: v }).collect();
+              app_library.sort_by(|a, b| b.apps.len().cmp(&a.apps.len()));
 
+              let config = Ios26LayoutConfig { pages, dock_apps, app_library };
               let output = serde_json::to_string(&config).unwrap_or_else(|_| "{}".to_string());
               env.new_string(output).unwrap().into_raw()
           }
@@ -117,7 +135,7 @@ jobs:
               <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
               <application
                   android:allowBackup="true"
-                  android:label="iOS 26 Rust Launcher"
+                  android:label="Prizm Glass Launcher"
                   android:theme="@android:style/Theme.Wallpaper.NoTitleBar.Fullscreen">
                   <activity
                       android:name=".MainActivity"
@@ -138,13 +156,13 @@ jobs:
           BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | tail -n 1)
           keytool -genkey -v -keystore release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias ios26 -storepass 123456 -keypass 123456 -dname "CN=Ios26, OU=Dev, O=App, L=ID, S=ID, C=ID"
           $BUILD_TOOLS/zipalign -v -p 4 app/build/outputs/apk/release/app-release-unsigned.apk app-aligned.apk
-          $BUILD_TOOLS/apksigner sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --ks release.jks --ks-pass pass:123456 --out ios26-poco-f1.apk app-aligned.apk
+          $BUILD_TOOLS/apksigner sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --ks release.jks --ks-pass pass:123456 --out PrizmGlass-v3.0.0.apk app-aligned.apk
 
       - name: Publikasi ke GitHub Releases (Riwayat Versi + Changelog Otomatis)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v2.1.${{ github.run_number }}
-          name: "iOS 26 Rust Launcher v2.1.${{ github.run_number }}"
+          name: "Prizm Glass Launcher v2.1.${{ github.run_number }}"
           generate_release_notes: true
           prerelease: false
-          files: ios26-poco-f1.apk
+          files: PrizmGlass-v3.0.0.apk

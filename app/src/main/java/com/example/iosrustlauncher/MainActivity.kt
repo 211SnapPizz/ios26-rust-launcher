@@ -85,6 +85,7 @@ fun Ios26PocoF1Launcher() {
     var allApps by remember { mutableStateOf<List<AppInfo>>(emptyList()) }
     var pages by remember { mutableStateOf<List<List<AppInfo>>>(emptyList()) }
     var dockApps by remember { mutableStateOf<List<AppInfo>>(emptyList()) }
+    var appLibrary by remember { mutableStateOf<List<CategoryFolderInfo>>(emptyList()) }
 
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
@@ -108,6 +109,7 @@ fun Ios26PocoF1Launcher() {
             val resultJson = JSONObject(RustBridge.buildIos26Layout(jsonArray.toString()))
             val pagesArr = resultJson.optJSONArray("pages") ?: JSONArray()
             val dockArr = resultJson.optJSONArray("dock_apps") ?: JSONArray()
+            val libArr = resultJson.optJSONArray("app_library") ?: JSONArray()
             val parsedPages = mutableListOf<List<AppInfo>>()
             for (i in 0 until pagesArr.length()) {
                 val p = pagesArr.getJSONArray(i)
@@ -117,11 +119,19 @@ fun Ios26PocoF1Launcher() {
             }
             val parsedDock = mutableListOf<AppInfo>()
             for (i in 0 until dockArr.length()) { val item = dockArr.getJSONObject(i); parsedDock.add(AppInfo(item.getString("name"), item.getString("package_name"))) }
-            allApps = rawList.sortedBy { it.name.lowercase() }; pages = parsedPages; dockApps = parsedDock
+            val parsedLib = mutableListOf<CategoryFolderInfo>()
+            for (i in 0 until libArr.length()) {
+                val fObj = libArr.getJSONObject(i)
+                val fApps = fObj.getJSONArray("apps")
+                val list = mutableListOf<AppInfo>()
+                for (j in 0 until fApps.length()) { val item = fApps.getJSONObject(j); list.add(AppInfo(item.getString("name"), item.getString("package_name"))) }
+                parsedLib.add(CategoryFolderInfo(fObj.getString("category_name"), list))
+            }
+            allApps = rawList.sortedBy { it.name.lowercase() }; pages = parsedPages; dockApps = parsedDock; appLibrary = parsedLib
         }
     }
 
-    val pagerState = rememberPagerState(pageCount = { maxOf(pages.size, 1) })
+    val pagerState = rememberPagerState(pageCount = { maxOf(pages.size + 1, 2) })
     Box(modifier = Modifier.fillMaxSize().pointerInput(Unit) {
         detectVerticalDragGestures { _, drag -> if (drag > 28f) showControlCenter = true else if (drag < -28f) { showControlCenter = false; showSpotlight = false } }
     }) {
@@ -130,7 +140,7 @@ fun Ios26PocoF1Launcher() {
             HorizontalPager(state = pagerState, beyondViewportPageCount = 1, modifier = Modifier.weight(1f).graphicsLayer { translationX = smoothTiltX; translationY = smoothTiltY }) { pageIndex ->
                 Column(modifier = Modifier.fillMaxSize()) {
                     if (pageIndex == 0) Ios26DualWidgetsRow(Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
-                    if (pages.isNotEmpty() && pageIndex < pages.size) {
+                    if (pageIndex == pages.size) { Ios26AppLibraryPage(appLibrary, themeMode) { showSpotlight = true } } else if (pages.isNotEmpty() && pageIndex < pages.size) {
                         val itemsToShow = if (pageIndex == 0) pages[0].take(16) else pages[pageIndex]
                         LazyVerticalGrid(columns = GridCells.Fixed(4), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), userScrollEnabled = false) {
                             items(itemsToShow.size, key = { itemsToShow[it].packageName }) { idx -> Ios26AppIcon(itemsToShow[idx], themeMode, true) }
