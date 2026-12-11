@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://android.com">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Launcher apps need package visibility to display the installed app list. -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
     <application
-        android:allowBackup="true"
-        android:label="iOS 26 Rust Launcher"
+        android:allowBackup="false"
+        android:label="Prism Launcher"
+        android:supportsRtl="true"
         android:theme="@android:style/Theme.Wallpaper.NoTitleBar.Fullscreen">
-        
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
