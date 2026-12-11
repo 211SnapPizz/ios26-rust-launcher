@@ -5,15 +5,15 @@ plugins {
 }
 
 android {
-    namespace = "com.example.iosrustlauncher"
+    namespace = "com.prism.launcher"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.example.iosrustlauncher"
+        applicationId = "com.prism.launcher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "2.1-arrowos"
+        versionCode = 1
+        versionName = "0.1.0"
     }
 
     buildTypes {
