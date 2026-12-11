@@ -1,14 +1,35 @@
-# Prizm Glass Launcher
+# Prism Launcher
 
-Launcher Android super ringan (~1.1 MB) yang dibangun menggunakan **Rust** (untuk mesin penyortiran & kategorisasi otomatis) dan **Jetpack Compose** (untuk antarmuka *Liquid Glass* yang mulus).
+Prism Launcher is an Android home-screen launcher with an iOS-inspired Liquid Glass interface. The Android UI is built with Kotlin and Jetpack Compose; Rust handles app sorting, home-screen page layout, and App Library categorization.
 
-### Fitur Utama
-- **Mesin Rust Native:** Pengelompokan kategori otomatis (*App Library*) dan tata letak halaman instan dengan konsumsi RAM minimal.
-- **Desain Liquid Glass:** Widget Cuaca & Kalender kaca transparan, *Dock* kaca berkilau, dan dukungan 3 mode tema (*Klasik*, *Clear Glass*, *Tinted*).
-- **Control Center Terintegrasi:** Slider vertikal kecerahan & volume, pemutar musik, kontrol senter, dan mode hening.
-- **100% Gratis & Tanpa Iklan:** Tanpa pelacak, tanpa layanan latar belakang berat, dan *open-source*.
+## Current MVP
 
-### Cara Unduh & Pasang
-1. Buka menu **[Releases](../../releases)** di sisi kanan halaman ini.
-2. Unduh file **`PrizmGlass-v3.0.0.apk`** pada bagian **Assets**.
-3. Instal di perangkat Android Anda, lalu tekan tombol **Home** dan pilih **Prizm Glass Launcher**.
+- Android home-screen role (`HOME` intent filter)
+- Installed-app discovery and app launching
+- Four-app dock and 4-column home-screen pages
+- Rust-powered app sorting and App Library categories
+- Lightweight icon cache (96 px source bitmaps)
+- Three visual theme modes and a lightweight glass treatment
+- Search overlay and Control Center prototype
+
+## Build
+
+The Rust JNI library must be built for Android before Gradle packages the app. The included GitHub Actions workflow builds an ARM64 debug APK and uploads it as the `prism-launcher-debug-arm64` workflow artifact.
+
+To build locally, install JDK 17, Android SDK/NDK, Rust, and `cargo-ndk`, then run:
+
+```bash
+cargo ndk -t arm64-v8a -o app/src/main/jniLibs build --release \
+  --manifest-path app/src/main/rust_core/Cargo.toml
+gradle assembleDebug
+```
+
+The APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
+
+## Notes
+
+- Minimum Android version: Android 8.0 (API 26).
+- The first build targets ARM64 (`arm64-v8a`) to keep the initial APK focused on modern 64-bit Android devices.
+- Weather is currently a visual placeholder; it does not claim to display live weather.
+- Some Control Center controls open Android settings or are UI prototypes. They do not replace privileged system controls.
+- `QUERY_ALL_PACKAGES` is required for the launcher's core feature of showing installed apps. Distribution through Google Play is subject to its package-visibility policy.

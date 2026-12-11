@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "Ios26RustLauncher"
+rootProject.name = "PrismLauncher"
 include(":app")
