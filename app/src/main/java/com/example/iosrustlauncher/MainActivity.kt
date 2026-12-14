@@ -46,7 +46,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 object RustBridge {
-    init { System.loadLibrary("iosrustlauncher") }
+    init { System.loadLibrary("prismlauncher") }
     external fun buildIos26Layout(appsJson: String): String
 }
 
