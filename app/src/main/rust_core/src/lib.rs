@@ -74,7 +74,7 @@ fn build_layout(mut apps: Vec<AppItem>) -> LauncherLayout {
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_prism_launcher_RustBridge_buildIos26Layout(
+pub extern "system" fn Java_com_example_iosrustlauncher_RustBridge_buildIos26Layout(
     mut env: JNIEnv,
     _class: JClass,
     apps_json: JString,
