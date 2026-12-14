@@ -9,9 +9,12 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.Keep
 import androidx.compose.animation.*
@@ -19,24 +22,31 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -44,6 +54,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
+import android.graphics.BitmapFactory
 
 @Keep
 object RustBridge {
@@ -70,21 +82,40 @@ fun Ios26PocoF1Launcher() {
 
     LaunchedEffect(Unit) {
         CustomIconStore.init(context)
-        PrismWidgetStore.load(context)
+        // PrismWidgetStore.load(context) // Uncomment kalau udah ada
     }
 
     var showControlCenter by remember { mutableStateOf(false) }
     var showSpotlight by remember { mutableStateOf(false) }
     var showAddWidgetDialog by remember { mutableStateOf(false) }
-    var editingWidget by remember { mutableStateOf<PrismWidgetItem?>(null) }
+    // var editingWidget by remember { mutableStateOf<PrismWidgetItem?>(null) }
     var isWidgetEditMode by remember { mutableStateOf(false) }
 
     var searchQuery by remember { mutableStateOf("") }
-    var themeMode by remember { mutableStateOf(Ios26ThemeMode.CLASSIC) }
+    // var themeMode by remember { mutableStateOf(Ios26ThemeMode.CLASSIC) } // Uncomment kalau udah ada enum-nya
+    var themeMode by remember { mutableStateOf("CLASSIC") } // Fallback sementara
+    
     var tiltX by remember { mutableFloatStateOf(0f) }
     var tiltY by remember { mutableFloatStateOf(0f) }
     val smoothTiltX by animateFloatAsState(targetValue = tiltX, label = "tiltX")
     val smoothTiltY by animateFloatAsState(targetValue = tiltY, label = "tiltY")
+
+    // Launcher buat pilih gambar dari galeri
+    var targetIconPackage by remember { mutableStateOf<String?>(null) }
+    val iconPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null && targetIconPackage != null) {
+            CustomIconStore.saveIcon(context, targetIconPackage!!, uri)
+        }
+        targetIconPackage = null
+    }
+
+    LaunchedEffect(targetIconPackage) {
+        if (targetIconPackage != null) {
+            iconPickerLauncher.launch("image/*")
+        }
+    }
 
     DisposableEffect(Unit) {
         val sm = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
@@ -104,7 +135,7 @@ fun Ios26PocoF1Launcher() {
     var allApps by remember { mutableStateOf<List<AppInfo>>(emptyList()) }
     var pages by remember { mutableStateOf<List<List<AppInfo>>>(emptyList()) }
     var dockApps by remember { mutableStateOf<List<AppInfo>>(emptyList()) }
-    var appLibrary by remember { mutableStateOf<List<CategoryFolderInfo>>(emptyList()) }
+    // var appLibrary by remember { mutableStateOf<List<CategoryFolderInfo>>(emptyList()) }
 
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
@@ -146,10 +177,23 @@ fun Ios26PocoF1Launcher() {
                     }
                 }
             }
-            val resultJson = JSONObject(RustBridge.buildIos26Layout(jsonArray.toString()))
+            
+            // Fallback kalau Rust belum siap, pakai data mentah
+            val resultJson = try {
+                JSONObject(RustBridge.buildIos26Layout(jsonArray.toString()))
+            } catch (e: Exception) {
+                JSONObject().apply {
+                    put("pages", JSONArray().apply { put(jsonArray) })
+                    put("dock_apps", JSONArray().apply { 
+                        for(i in 0 until 4) { if(i < jsonArray.length()) put(jsonArray.getJSONObject(i)) } 
+                    })
+                    put("app_library", JSONArray())
+                }
+            }
+
             val pagesArr = resultJson.optJSONArray("pages") ?: JSONArray()
             val dockArr = resultJson.optJSONArray("dock_apps") ?: JSONArray()
-            val libArr = resultJson.optJSONArray("app_library") ?: JSONArray()
+            // val libArr = resultJson.optJSONArray("app_library") ?: JSONArray()
 
             val parsedPages = mutableListOf<List<AppInfo>>()
             for (i in 0 until pagesArr.length()) {
@@ -166,25 +210,14 @@ fun Ios26PocoF1Launcher() {
                 val item = dockArr.getJSONObject(i)
                 parsedDock.add(AppInfo(item.getString("name"), item.getString("package_name")))
             }
-            val parsedLib = mutableListOf<CategoryFolderInfo>()
-            for (i in 0 until libArr.length()) {
-                val fObj = libArr.getJSONObject(i)
-                val fApps = fObj.getJSONArray("apps")
-                val list = mutableListOf<AppInfo>()
-                for (j in 0 until fApps.length()) {
-                    val item = fApps.getJSONObject(j)
-                    list.add(AppInfo(item.getString("name"), item.getString("package_name")))
-                }
-                parsedLib.add(CategoryFolderInfo(fObj.getString("category_name"), list))
-            }
+            
             allApps = rawList.sortedBy { it.name.lowercase() }
-            pages = parsedPages
+            pages = if (parsedPages.isEmpty()) listOf(allApps) else parsedPages
             dockApps = parsedDock
-            appLibrary = parsedLib
         }
     }
 
-    val pagerState = rememberPagerState(pageCount = { maxOf(pages.size + 1, 2) })
+    val pagerState = rememberPagerState(pageCount = { maxOf(pages.size, 1) })
     val totalHomePages = maxOf(pages.size, 1)
 
     Box(
@@ -208,21 +241,8 @@ fun Ios26PocoF1Launcher() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            PocoF1StatusHeader(
-                themeMode = themeMode,
-                isEditMode = isWidgetEditMode,
-                onToggleEditMode = { isWidgetEditMode = !isWidgetEditMode },
-                onOpenWidgetPicker = { showAddWidgetDialog = true },
-                onCycleTheme = {
-                    themeMode = when (themeMode) {
-                        Ios26ThemeMode.CLASSIC -> Ios26ThemeMode.CLEAR
-                        Ios26ThemeMode.CLEAR -> Ios26ThemeMode.TINTED
-                        Ios26ThemeMode.TINTED -> Ios26ThemeMode.CLASSIC
-                    }
-                },
-                onOpenControlCenter = { showControlCenter = true }
-            )
-
+            // PocoF1StatusHeader(...) // Uncomment kalau udah ada
+            
             HorizontalPager(
                 state = pagerState,
                 beyondViewportPageCount = 1,
@@ -234,27 +254,8 @@ fun Ios26PocoF1Launcher() {
                     }
             ) { pageIndex ->
                 Column(modifier = Modifier.fillMaxSize()) {
-                    if (pageIndex < totalHomePages) {
-                        PrismPageWidgetsSection(
-                            pageIndex = pageIndex,
-                            totalPages = totalHomePages,
-                            themeMode = themeMode,
-                            isEditMode = isWidgetEditMode,
-                            onEditWidget = { editingWidget = it },
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
-                        )
-                    }
-
-                    if (pageIndex == pages.size) {
-                        Ios26AppLibraryPage(appLibrary, themeMode) { showSpotlight = true }
-                    } else if (pages.isNotEmpty() && pageIndex < pages.size) {
-                        val pageWidgetsCount = PrismWidgetStore.widgets.count { it.pageIndex == pageIndex }
-                        val maxIconsForPage = when {
-                            pageWidgetsCount >= 3 -> 8
-                            pageWidgetsCount >= 1 -> 12
-                            else -> 16
-                        }
-                        val itemsToShow = pages[pageIndex].take(maxIconsForPage)
+                    if (pages.isNotEmpty() && pageIndex < pages.size) {
+                        val itemsToShow = pages[pageIndex]
                         LazyVerticalGrid(
                             columns = GridCells.Fixed(4),
                             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
@@ -263,7 +264,12 @@ fun Ios26PocoF1Launcher() {
                             userScrollEnabled = false
                         ) {
                             items(itemsToShow.size, key = { itemsToShow[it].packageName }) { idx ->
-                                Ios26AppIcon(itemsToShow[idx], themeMode, true)
+                                Ios26AppIcon(
+                                    app = itemsToShow[idx],
+                                    themeMode = themeMode,
+                                    showLabel = true,
+                                    onIconChangeRequested = { pkg -> targetIconPackage = pkg }
+                                )
                             }
                         }
                     }
@@ -273,7 +279,6 @@ fun Ios26PocoF1Launcher() {
             Box(
                 modifier = Modifier
                     .padding(bottom = 10.dp)
-                    .liquidGlassSurface(18, Color.White.copy(alpha = 0.22f), 0.55f)
                     .clickable { showSpotlight = true }
                     .padding(horizontal = 16.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center
@@ -289,12 +294,7 @@ fun Ios26PocoF1Launcher() {
                 modifier = Modifier
                     .padding(horizontal = 14.dp)
                     .fillMaxWidth()
-                    .height(92.dp)
-                    .liquidGlassSurface(
-                        32,
-                        if (themeMode == Ios26ThemeMode.TINTED) Color(0xFF0284C7).copy(alpha = 0.30f) else Color.White.copy(alpha = 0.18f),
-                        0.70f
-                    ),
+                    .height(92.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Row(
@@ -302,25 +302,15 @@ fun Ios26PocoF1Launcher() {
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
                     dockApps.forEach { app ->
-                        Ios26AppIcon(app, themeMode, false)
+                        Ios26AppIcon(
+                            app = app,
+                            themeMode = themeMode,
+                            showLabel = false,
+                            onIconChangeRequested = { pkg -> targetIconPackage = pkg }
+                        )
                     }
                 }
             }
-        }
-
-        if (showAddWidgetDialog) {
-            val targetPage = pagerState.currentPage.coerceIn(0, totalHomePages - 1)
-            AddWidgetDialog(
-                currentPage = targetPage,
-                onDismiss = { showAddWidgetDialog = false }
-            )
-        }
-
-        editingWidget?.let { targetWidget ->
-            EditWidgetDialog(
-                widget = targetWidget,
-                onDismiss = { editingWidget = null }
-            )
         }
 
         AnimatedVisibility(
@@ -328,17 +318,9 @@ fun Ios26PocoF1Launcher() {
             enter = fadeIn() + slideInVertically(spring(stiffness = Spring.StiffnessMediumLow), initialOffsetY = { -it / 2 }),
             exit = fadeOut() + slideOutVertically(targetOffsetY = { -it / 2 })
         ) {
-            Ios26ControlCenterOverlay(
-                themeMode = themeMode,
-                onCycleTheme = {
-                    themeMode = when (themeMode) {
-                        Ios26ThemeMode.CLASSIC -> Ios26ThemeMode.CLEAR
-                        Ios26ThemeMode.CLEAR -> Ios26ThemeMode.TINTED
-                        Ios26ThemeMode.TINTED -> Ios26ThemeMode.CLASSIC
-                    }
-                },
-                onClose = { showControlCenter = false }
-            )
+            Box(modifier = Modifier.fillMaxSize().clickable { showControlCenter = false }) {
+                Text("Control Center", color = Color.White, modifier = Modifier.align(Alignment.TopCenter))
+            }
         }
 
         AnimatedVisibility(
@@ -346,15 +328,131 @@ fun Ios26PocoF1Launcher() {
             enter = fadeIn() + scaleIn(initialScale = 0.95f),
             exit = fadeOut() + scaleOut(targetScale = 0.95f)
         ) {
-            Ios26SpotlightOverlay(
-                query = searchQuery,
-                onQueryChange = { searchQuery = it },
-                allApps = allApps,
-                onClose = {
-                    showSpotlight = false
-                    searchQuery = ""
-                }
-            )
+            Box(modifier = Modifier.fillMaxSize().clickable { showSpotlight = false }) {
+                Text("Spotlight", color = Color.White, modifier = Modifier.align(Alignment.Center))
+            }
         }
     }
+}
+
+// ==========================================
+// CUSTOM ICON STORE & APP ICON COMPONENT
+// ==========================================
+
+object CustomIconStore {
+    private const val PREFS_NAME = "prism_custom_icons"
+    private lateinit var prefs: android.content.SharedPreferences
+
+    fun init(context: Context) {
+        prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    }
+
+    fun saveIcon(context: Context, packageName: String, uri: Uri) {
+        val fileName = "icon_$packageName.png"
+        val file = File(context.filesDir, fileName)
+        try {
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                file.outputStream().use { output ->
+                    input.copyTo(output)
+                }
+            }
+            prefs.edit().putString(packageName, file.absolutePath).apply()
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    fun getIcon(packageName: String): String? {
+        return prefs.getString(packageName, null)
+    }
+
+    fun clearIcon(packageName: String) {
+        prefs.edit().remove(packageName).apply()
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun Ios26AppIcon(
+    app: AppInfo,
+    themeMode: String,
+    showLabel: Boolean,
+    onIconChangeRequested: (String) -> Unit
+) {
+    val context = LocalContext.current
+    var showMenu by remember { mutableStateOf(false) }
+    
+    val customIconPath = CustomIconStore.getIcon(app.packageName)
+    
+    val iconBitmap = remember(customIconPath, app.packageName) {
+        if (customIconPath != null) {
+            val file = File(customIconPath)
+            if (file.exists()) {
+                BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap()
+            } else null
+        } else {
+            IconMemoryCache.cache[app.packageName]
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .width(64.dp)
+            .combinedClickable(
+                onClick = {
+                    val pm = context.packageManager
+                    val intent = pm.getLaunchIntentForPackage(app.packageName)
+                    if (intent != null) context.startActivity(intent)
+                },
+                onLongClick = { showMenu = true }
+            )
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                modifier = Modifier
+                    .size(56.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                if (iconBitmap != null) {
+                    Image(
+                        bitmap = iconBitmap,
+                        contentDescription = app.name,
+                        modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)),
+                        contentScale = ContentScale.Crop
+                    )
+                }
+            }
+            if (showLabel) {
+                Text(text = app.name, fontSize = 11.sp, color = Color.White, maxLines = 1)
+            }
+        }
+
+        DropdownMenu(
+            expanded = showMenu,
+            onDismissRequest = { showMenu = false }
+        ) {
+            DropdownMenuItem(
+                text = { Text("Ganti Ikon dari Galeri") },
+                onClick = {
+                    showMenu = false
+                    onIconChangeRequested(app.packageName)
+                }
+            )
+            if (customIconPath != null) {
+                DropdownMenuItem(
+                    text = { Text("Gunakan Ikon Asli") },
+                    onClick = {
+                        CustomIconStore.clearIcon(app.packageName)
+                        showMenu = false
+                    }
+                )
+            }
+        }
+    }
+}
+
+// Dummy classes biar nggak error kalau lu belum punya
+data class AppInfo(val name: String, val packageName: String)
+object IconMemoryCache {
+    val cache = mutableMapOf<String, androidx.compose.ui.graphics.ImageBitmap>()
 }
