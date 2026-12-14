@@ -1,6 +1,7 @@
 package com.example.iosrustlauncher
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.content.Intent
 import android.content.IntentFilter
 import android.hardware.camera2.CameraManager
@@ -9,7 +10,10 @@ import android.net.Uri
 import android.os.BatteryManager
 import android.provider.Settings
 import android.view.KeyEvent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
@@ -195,13 +199,51 @@ fun Ios26SpotlightOverlay(query: String, onQueryChange: (String) -> Unit, apps: 
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun Ios26AppIcon(app: AppInfo, themeMode: Ios26ThemeMode, showLabel: Boolean) {
     val context = LocalContext.current
     val pm = context.packageManager
     val haptic = LocalHapticFeedback.current
     val cachedBitmap = IconMemoryCache.cache[app.packageName]
+    val prefs = remember { context.getSharedPreferences("prism_custom_icons", Context.MODE_PRIVATE) }
+    var customBitmap by remember(app.packageName) { mutableStateOf<ImageBitmap?>(null) }
     var showMenu by remember { mutableStateOf(false) }
+
+    // Restore the user's selected icon after the launcher is reopened.
+    LaunchedEffect(app.packageName) {
+        val saved = prefs.getString(app.packageName, null)
+        if (!saved.isNullOrBlank()) {
+            try {
+                val uri = Uri.parse(saved)
+                context.contentResolver.openInputStream(uri)?.use { stream ->
+                    customBitmap = BitmapFactory.decodeStream(stream)?.asImageBitmap()
+                }
+            } catch (_: Exception) {
+                // If the image was deleted or access was revoked, use the original app icon.
+                prefs.edit().remove(app.packageName).apply()
+            }
+        }
+    }
+
+    val iconPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+                prefs.edit().putString(app.packageName, uri.toString()).apply()
+                context.contentResolver.openInputStream(uri)?.use { stream ->
+                    customBitmap = BitmapFactory.decodeStream(stream)?.asImageBitmap()
+                }
+            } catch (_: Exception) {
+                // Keep the current icon if the selected image cannot be read.
+            }
+        }
+    }
+
     val colorFilter = remember(themeMode) {
         when (themeMode) {
             Ios26ThemeMode.CLEAR -> ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.15f) })
@@ -209,18 +251,79 @@ fun Ios26AppIcon(app: AppInfo, themeMode: Ios26ThemeMode, showLabel: Boolean) {
             Ios26ThemeMode.CLASSIC -> null
         }
     }
+
     Box {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.pointerInput(app.packageName) {
-            detectTapGestures(onTap = { pm.getLaunchIntentForPackage(app.packageName)?.let { context.startActivity(it) } }, onLongPress = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); showMenu = true })
-        }) {
-            Box(modifier = Modifier.size(if (showLabel) 58.dp else 52.dp).shadow(4.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp)).background(if (themeMode == Ios26ThemeMode.CLASSIC) Color.White else Color.White.copy(alpha = 0.22f)).then(if (themeMode != Ios26ThemeMode.CLASSIC) Modifier.border(1.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(16.dp)) else Modifier), contentAlignment = Alignment.Center) {
-                if (cachedBitmap != null) Image(bitmap = cachedBitmap, contentDescription = app.name, alpha = if (themeMode == Ios26ThemeMode.CLASSIC) 1.0f else 0.85f, colorFilter = colorFilter, modifier = Modifier.fillMaxSize()); Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.24f), Color.Transparent, Color.Black.copy(alpha = 0.12f)))))
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.combinedClickable(
+                onClick = {
+                    pm.getLaunchIntentForPackage(app.packageName)?.let { context.startActivity(it) }
+                },
+                onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    showMenu = true
+                }
+            )
+        ) {
+            Box(
+                modifier = Modifier.size(if (showLabel) 58.dp else 52.dp)
+                    .shadow(4.dp, RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(if (themeMode == Ios26ThemeMode.CLASSIC) Color.White else Color.White.copy(alpha = 0.22f))
+                    .then(if (themeMode != Ios26ThemeMode.CLASSIC) Modifier.border(1.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(16.dp)) else Modifier),
+                contentAlignment = Alignment.Center
+            ) {
+                val displayBitmap = customBitmap ?: cachedBitmap
+                if (displayBitmap != null) {
+                    Image(
+                        bitmap = displayBitmap,
+                        contentDescription = app.name,
+                        alpha = if (themeMode == Ios26ThemeMode.CLASSIC) 1.0f else 0.85f,
+                        colorFilter = colorFilter,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.24f), Color.Transparent, Color.Black.copy(alpha = 0.12f)))))
             }
-            if (showLabel) { Spacer(Modifier.height(4.dp)); Text(app.name, color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            if (showLabel) {
+                Spacer(Modifier.height(4.dp))
+                Text(app.name, color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
+
         DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-            DropdownMenuItem(text = { Text("Info Aplikasi") }, onClick = { showMenu = false; context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply { data = Uri.fromParts("package", app.packageName, null) }) })
-            DropdownMenuItem(text = { Text("Hapus Aplikasi", color = Color.Red) }, onClick = { showMenu = false; context.startActivity(Intent(Intent.ACTION_DELETE).apply { data = Uri.fromParts("package", app.packageName, null) }) })
+            DropdownMenuItem(
+                text = { Text("Ganti Ikon dari Galeri") },
+                onClick = { showMenu = false; iconPicker.launch(arrayOf("image/*")) }
+            )
+            if (customBitmap != null) {
+                DropdownMenuItem(
+                    text = { Text("Gunakan Ikon Asli") },
+                    onClick = {
+                        showMenu = false
+                        customBitmap = null
+                        prefs.edit().remove(app.packageName).apply()
+                    }
+                )
+            }
+            DropdownMenuItem(
+                text = { Text("Info Aplikasi") },
+                onClick = {
+                    showMenu = false
+                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                        data = Uri.fromParts("package", app.packageName, null)
+                    })
+                }
+            )
+            DropdownMenuItem(
+                text = { Text("Hapus Aplikasi", color = Color.Red) },
+                onClick = {
+                    showMenu = false
+                    context.startActivity(Intent(Intent.ACTION_DELETE).apply {
+                        data = Uri.fromParts("package", app.packageName, null)
+                    })
+                }
+            )
         }
     }
 }
