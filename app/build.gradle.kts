@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.prism.launcher"
+    namespace = "com.example.iosrustlauncher"
     compileSdk = 35
 
     defaultConfig {
