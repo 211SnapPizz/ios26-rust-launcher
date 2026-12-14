@@ -1,4 +1,4 @@
-package com.prism.launcher
+package com.example.iosrustlauncher
 
 import android.content.Context
 import android.content.Intent
@@ -6,12 +6,17 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.*
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -29,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -40,7 +46,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 object RustBridge {
-    init { System.loadLibrary("prismlauncher") }
+    init { System.loadLibrary("iosrustlauncher") }
     external fun buildIos26Layout(appsJson: String): String
 }
 
@@ -62,6 +68,23 @@ fun Ios26PocoF1Launcher() {
     var showSpotlight by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var themeMode by remember { mutableStateOf(Ios26ThemeMode.CLASSIC) }
+    var tiltX by remember { mutableFloatStateOf(0f) }
+    var tiltY by remember { mutableFloatStateOf(0f) }
+    val smoothTiltX by animateFloatAsState(targetValue = tiltX, label = "tiltX")
+    val smoothTiltY by animateFloatAsState(targetValue = tiltY, label = "tiltY")
+
+    DisposableEffect(Unit) {
+        val sm = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(e: SensorEvent?) {
+                if (e != null) { tiltX = (e.values[0] * -1.4f).coerceIn(-10f, 10f); tiltY = ((e.values[1] - 6f) * 1.2f).coerceIn(-8f, 8f) }
+            }
+            override fun onAccuracyChanged(s: Sensor?, a: Int) {}
+        }
+        sm.registerListener(listener, sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER), SensorManager.SENSOR_DELAY_UI)
+        onDispose { sm.unregisterListener(listener) }
+    }
+
     var allApps by remember { mutableStateOf<List<AppInfo>>(emptyList()) }
     var pages by remember { mutableStateOf<List<List<AppInfo>>>(emptyList()) }
     var dockApps by remember { mutableStateOf<List<AppInfo>>(emptyList()) }
@@ -73,34 +96,26 @@ fun Ios26PocoF1Launcher() {
             val resolveInfos = pm.queryIntentActivities(mainIntent, 0)
             val jsonArray = JSONArray()
             val rawList = mutableListOf<AppInfo>()
-            resolveInfos.forEach { info ->
+            resolveInfos.forEachIndexed { index, info ->
                 val pkg = info.activityInfo.packageName
                 if (pkg != context.packageName) {
                     val label = info.loadLabel(pm).toString()
                     rawList.add(AppInfo(label, pkg))
+                    jsonArray.put(JSONObject().apply { put("name", label); put("package_name", pkg); put("is_dock", index < 4) })
                 }
-            }
-            // A predictable default dock: first four apps alphabetically.
-            rawList.sortBy { it.name.lowercase() }
-            rawList.forEachIndexed { index, app ->
-                jsonArray.put(JSONObject().apply {
-                    put("name", app.name)
-                    put("package_name", app.packageName)
-                    put("is_dock", index < 4)
-                })
             }
             rawList.forEach { app ->
                 if (!IconMemoryCache.cache.containsKey(app.packageName)) {
                     try { val drw = pm.getApplicationIcon(app.packageName)
-                        val bmp = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+                        val bmp = Bitmap.createBitmap(144, 144, Bitmap.Config.ARGB_8888)
                         val cvs = Canvas(bmp)
                         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && drw is AdaptiveIconDrawable) {
-                            drw.background?.setBounds(-12, -12, 108, 108)
+                            drw.background?.setBounds(-18, -18, 162, 162)
                             drw.background?.draw(cvs)
-                            drw.foreground?.setBounds(-9, -9, 105, 105)
+                            drw.foreground?.setBounds(-14, -14, 158, 158)
                             drw.foreground?.draw(cvs)
                         } else {
-                            drw.setBounds(5, 5, 91, 91)
+                            drw.setBounds(8, 8, 136, 136)
                             drw.draw(cvs)
                         }
                         IconMemoryCache.cache[app.packageName] = bmp.asImageBitmap() } catch (e: Exception) {}
@@ -137,11 +152,11 @@ fun Ios26PocoF1Launcher() {
     }) {
         Column(modifier = Modifier.fillMaxSize().padding(bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
             PocoF1StatusHeader(themeMode, { themeMode = when (themeMode) { Ios26ThemeMode.CLASSIC -> Ios26ThemeMode.CLEAR; Ios26ThemeMode.CLEAR -> Ios26ThemeMode.TINTED; Ios26ThemeMode.TINTED -> Ios26ThemeMode.CLASSIC } }, { showControlCenter = true })
-            HorizontalPager(state = pagerState, beyondViewportPageCount = 1, modifier = Modifier.weight(1f)) { pageIndex ->
+            HorizontalPager(state = pagerState, beyondViewportPageCount = 1, modifier = Modifier.weight(1f).graphicsLayer { translationX = smoothTiltX; translationY = smoothTiltY }) { pageIndex ->
                 Column(modifier = Modifier.fillMaxSize()) {
                     if (pageIndex == 0) Ios26DualWidgetsRow(Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
                     if (pageIndex == pages.size) { Ios26AppLibraryPage(appLibrary, themeMode) { showSpotlight = true } } else if (pages.isNotEmpty() && pageIndex < pages.size) {
-                        val itemsToShow = pages[pageIndex]
+                        val itemsToShow = if (pageIndex == 0) pages[0].take(16) else pages[pageIndex]
                         LazyVerticalGrid(columns = GridCells.Fixed(4), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), userScrollEnabled = false) {
                             items(itemsToShow.size, key = { itemsToShow[it].packageName }) { idx -> Ios26AppIcon(itemsToShow[idx], themeMode, true) }
                         }

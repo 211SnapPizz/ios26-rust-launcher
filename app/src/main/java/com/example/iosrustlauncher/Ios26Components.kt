@@ -1,4 +1,4 @@
-package com.prism.launcher
+package com.example.iosrustlauncher
 
 import android.content.Context
 import android.content.Intent
@@ -73,7 +73,7 @@ fun PocoF1StatusHeader(themeMode: Ios26ThemeMode, onCycleTheme: () -> Unit, onOp
             isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
             val pct = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
             if (pct > 0) batteryPct = pct
-            delay(15000L)
+            delay(3000L)
         }
     }
 
@@ -115,16 +115,16 @@ fun Ios26DualWidgetsRow(modifier: Modifier = Modifier) {
                 Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Weather", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("Bintan Pesisir", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Spacer(Modifier.width(3.dp))
                             Icon(Icons.Rounded.NearMe, contentDescription = null, tint = Color.White, modifier = Modifier.size(11.dp))
                         }
-                        Text("--°", color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.Light, letterSpacing = (-1.5).sp)
+                        Text("29°", color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.Light, letterSpacing = (-1.5).sp)
                     }
                     Column {
                         Icon(Icons.Rounded.Cloud, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                        Text("No weather data", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                        Text("Add a weather provider", color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("Partly Cloudy", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                        Text("H:31°  L:25°", color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp)
                     }
                 }
             }
